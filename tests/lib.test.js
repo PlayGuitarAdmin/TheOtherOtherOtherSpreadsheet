@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_VARIANTS, classesInText } from '../src/data/catalog.js';
 import { assignPilots, dropsPlayed } from '../src/lib/autofill.js';
-import { discordText, toCsv } from '../src/lib/export.js';
+import { discordText, slotBuild, toCsv } from '../src/lib/export.js';
+import { safeHttpUrl } from '../src/lib/urls.js';
 import { buildCatalog, lookupVariant, parseMechPaste, sortSlots } from '../src/lib/mechs.js';
 import { grimBuildsFor, indexGrimBuilds, parseGrimMechs } from '../src/lib/grimmechs.js';
 import { emptyRules, validateLineup } from '../src/lib/rules.js';
@@ -301,5 +302,35 @@ describe('security hardening', () => {
     const t = Date.now();
     expect(lookupVariant(catalog, `${' '.repeat(200000)}X`)).toBe(null);
     expect(Date.now() - t).toBeLessThan(100);
+  });
+
+  it('keeps http(s) build links and drops other schemes', () => {
+    expect(safeHttpUrl('https://mwo.nav-alpha.com/mechlab?b=x')).toBe('https://mwo.nav-alpha.com/mechlab?b=x');
+    expect(safeHttpUrl('http://example.com/build')).toBe('http://example.com/build');
+    expect(safeHttpUrl('  HTTPS://grimmechs.isengrim.org/x  ')).toBe('HTTPS://grimmechs.isengrim.org/x');
+    expect(safeHttpUrl('')).toBe('');
+    expect(safeHttpUrl('javascript:alert(1)')).toBe('');
+    expect(safeHttpUrl('JAVASCRIPT:alert(1)')).toBe('');
+    expect(safeHttpUrl('data:text/html,<script>alert(1)</script>')).toBe('');
+    expect(safeHttpUrl('vbscript:msgbox(1)')).toBe('');
+    expect(safeHttpUrl('//evil.example/x')).toBe('');
+    expect(safeHttpUrl('/relative')).toBe('');
+  });
+
+  it('does not pass unsafe build links through slotBuild', () => {
+    expect(slotBuild({ grim: { loadout: 'LRM', link: 'javascript:alert(1)', name: 'x', variant: 'AS7-D' } }, {}).link).toBe('');
+    expect(slotBuild({ buildId: 'b' }, { b: { name: 'Laser', link: 'data:text/html,hi', notes: '' } }).link).toBe('');
+    expect(slotBuild({ buildId: 'b' }, { b: { name: 'Laser', link: 'https://mwo.nav-alpha.com/x', notes: '' } }).link).toBe('https://mwo.nav-alpha.com/x');
+  });
+
+  it('sanitises drop notes in Discord export the same way as other fields', () => {
+    const text = discordText({
+      event: { name: 'E' },
+      drops: [{ notes: '```\n@everyone click', slots: [{ chassis: 'Atlas' }] }],
+      ctx: { catalog, pilotsById: {}, mapsById: {}, buildsById: {} },
+    });
+    expect(text.match(/```/g)).toHaveLength(2);
+    expect(text).not.toMatch(/@everyone/);
+    expect(text).toContain("> ''' @\u200beveryone click");
   });
 });

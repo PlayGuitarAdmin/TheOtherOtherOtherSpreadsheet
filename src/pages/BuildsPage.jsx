@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChassisSelect, ClassPill, Field } from '../components/ui.jsx';
 import { useData } from '../lib/data.jsx';
 import { lookupVariant, parseMechPaste } from '../lib/mechs.js';
+import { safeHttpUrl } from '../lib/urls.js';
 import { ROLES } from './PilotPage.jsx';
 
 const empty = { name: '', chassis: null, variant: '', link: '', code: '', notes: '', tags: [], official: false, pilot_id: null };
@@ -53,7 +54,7 @@ export default function BuildsPage() {
                   <td className="small">{(b.tags || []).join(', ')}</td>
                   <td className="small">{b.official ? 'Team' : pilotsById[b.pilot_id]?.name || '–'}</td>
                   <td className="small">
-                    {b.link && <a href={b.link} target="_blank" rel="noreferrer">Open ↗</a>}{' '}
+                    {safeHttpUrl(b.link) && <a href={safeHttpUrl(b.link)} target="_blank" rel="noreferrer">Open ↗</a>}{' '}
                     {b.code && <button className="small" onClick={() => navigator.clipboard.writeText(b.code)}>Copy code</button>}
                   </td>
                   <td>{(isCaptain || !b.official) && <button className="small" onClick={() => setEditing(b)}>Edit</button>}</td>
@@ -70,14 +71,16 @@ export default function BuildsPage() {
 }
 
 function BuildForm({ build, onClose }) {
-  const { catalog, isCaptain, actions, pilots } = useData();
+  const { catalog, isCaptain, actions, pilots, notify } = useData();
   const [b, setB] = useState({ ...build, tags: build.tags || [] });
   const [tagText, setTagText] = useState('');
   const variants = b.chassis ? catalog.chassisByName.get(b.chassis)?.variants || [] : [];
   const save = async () => {
     if (!b.name.trim() || !b.chassis) return;
+    const link = (b.link || '').trim();
+    if (link && !safeHttpUrl(link)) return notify('Build links must start with https:// or http://.', 'error');
     const row = {
-      name: b.name.trim(), chassis: b.chassis, variant: b.variant || null, link: b.link, code: b.code, notes: b.notes,
+      name: b.name.trim(), chassis: b.chassis, variant: b.variant || null, link: safeHttpUrl(link), code: b.code, notes: b.notes,
       tags: b.tags, official: isCaptain ? b.official : false, pilot_id: b.official ? null : b.pilot_id || null,
     };
     if (b.id) await actions.update('builds', b.id, row);
@@ -163,7 +166,7 @@ function SheetImport({ onDone }) {
       name: get(ci.name) || mechText,
       chassis,
       variant: v?.code || null,
-      link: get(ci.link),
+      link: safeHttpUrl(get(ci.link)),
       code: get(ci.code),
       notes: get(ci.notes),
       tags: get(ci.tags).split(/[,/;]/).map((t) => t.trim()).filter(Boolean),

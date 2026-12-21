@@ -3,11 +3,11 @@
 create table drop_templates (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
+  name text not null check (char_length(name) <= 120),
   ruleset_id uuid references rulesets(id) on delete set null,
   team_size integer not null default 12 check (team_size between 1 and 12),
   map_id uuid references maps(id) on delete set null,
-  notes text default '',
+  notes text default '' check (char_length(notes) <= 4000),
   slots jsonb not null default '[]'::jsonb
 );
 alter table drop_templates enable row level security;

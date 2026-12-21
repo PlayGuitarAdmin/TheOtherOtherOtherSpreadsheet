@@ -16,6 +16,8 @@ about 15 minutes.
 4. In the left menu open **SQL Editor**, click **New query**, paste the whole of
    [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. You should see "Success. No rows returned".
    This creates the tables, the permission rules and the starting map list.
+   If the project was set up earlier, also run [`supabase/text_length_checks.sql`](supabase/text_length_checks.sql)
+   once to add the same text-length limits to the live database. That file is safe to re-run.
 
 ## 2. Create captain accounts
 
