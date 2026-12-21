@@ -6,6 +6,7 @@ import { useData } from '../lib/data.jsx';
 import { discordText, downloadFile, lineupCsvRows, slotBuild, toCsv } from '../lib/export.js';
 import { grimBuildsFor } from '../lib/grimmechs.js';
 import { lookupVariant, slotMech, sortSlots } from '../lib/mechs.js';
+import { safeHttpUrl } from '../lib/urls.js';
 import { lineupStats, validateLineup } from '../lib/rules.js';
 import { dropFromTemplate, templateSlots, templatesForEvent, templateSummary } from '../lib/templates.js';
 import { blankSlots } from './EventsPage.jsx';
@@ -550,7 +551,7 @@ export function BuildCell({ slot, editable, onPatch }) {
     // A build made for one variant sets that variant when the slot has none yet.
     onPatch((s) => ({
       buildId: null,
-      grim: { id: b.id, loadout: b.loadout, link: b.link, name: b.name, variant: b.variant },
+      grim: { id: b.id, loadout: b.loadout, link: safeHttpUrl(b.link), name: b.name, variant: b.variant },
       ...(!s.variant && b.variants.length === 1 ? { variant: b.variants[0] } : {}),
     }));
   };
@@ -558,8 +559,8 @@ export function BuildCell({ slot, editable, onPatch }) {
   if (chosen && (!editable || !editing)) {
     return (
       <div className="row" style={{ flexWrap: 'nowrap', gap: 4, minWidth: 0 }}>
-        {chosen.link ? (
-          <a href={chosen.link} target="_blank" rel="noreferrer" title={chosen.title} className="build-link">{chosen.name}</a>
+        {safeHttpUrl(chosen.link) ? (
+          <a href={safeHttpUrl(chosen.link)} target="_blank" rel="noreferrer" title={chosen.title} className="build-link">{chosen.name}</a>
         ) : (
           <span title={chosen.title} className="build-link">{chosen.name}</span>
         )}

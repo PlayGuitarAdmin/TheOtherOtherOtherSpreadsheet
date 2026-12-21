@@ -12,9 +12,9 @@
 create table pilots (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
+  name text not null check (char_length(name) <= 80),
   active boolean not null default true,
-  notes text default '',
+  notes text default '' check (char_length(notes) <= 4000),
   prefs jsonb not null default '{}'::jsonb
 );
 
@@ -22,29 +22,29 @@ create table pilot_mechs (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
   pilot_id uuid not null references pilots(id) on delete cascade,
-  variant text not null,
+  variant text not null check (char_length(variant) <= 40),
   unique (pilot_id, variant)
 );
 
 create table custom_mechs (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  code text not null unique,
-  chassis text not null,
+  code text not null unique check (char_length(code) <= 40),
+  chassis text not null check (char_length(chassis) <= 80),
   tons integer not null check (tons between 20 and 100),
   tech text not null check (tech in ('IS', 'CL')),
-  kind text not null default 'standard'
+  kind text not null default 'standard' check (char_length(kind) <= 32)
 );
 
 create table builds (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
-  chassis text not null,
-  variant text,
-  link text default '',
-  code text default '',
-  notes text default '',
+  name text not null check (char_length(name) <= 120),
+  chassis text not null check (char_length(chassis) <= 80),
+  variant text check (variant is null or char_length(variant) <= 40),
+  link text default '' check (char_length(link) <= 2048),
+  code text default '' check (char_length(code) <= 8000),
+  notes text default '' check (char_length(notes) <= 4000),
   tags text[] not null default '{}',
   official boolean not null default false,
   pilot_id uuid references pilots(id) on delete set null
@@ -53,25 +53,25 @@ create table builds (
 create table maps (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null unique,
+  name text not null unique check (char_length(name) <= 80),
   active boolean not null default true
 );
 
 create table rulesets (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
+  name text not null check (char_length(name) <= 80),
   rules jsonb not null default '{}'::jsonb
 );
 
 create table events (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
+  name text not null check (char_length(name) <= 120),
   "date" date,
   team_size integer not null default 12 check (team_size between 1 and 12),
   ruleset_id uuid references rulesets(id) on delete set null,
-  notes text default ''
+  notes text default '' check (char_length(notes) <= 4000)
 );
 
 create table attendance (
@@ -80,7 +80,7 @@ create table attendance (
   event_id uuid not null references events(id) on delete cascade,
   pilot_id uuid not null references pilots(id) on delete cascade,
   status text not null check (status in ('yes', 'maybe', 'no')),
-  request text default '',
+  request text default '' check (char_length(request) <= 500),
   unique (event_id, pilot_id)
 );
 
@@ -91,7 +91,7 @@ create table drops (
   map_id uuid references maps(id) on delete set null,
   position integer not null default 0,
   result text check (result in ('win', 'loss', 'draw')),
-  notes text default '',
+  notes text default '' check (char_length(notes) <= 4000),
   slots jsonb not null default '[]'::jsonb
 );
 
@@ -99,11 +99,11 @@ create table drops (
 create table drop_templates (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
-  name text not null,
+  name text not null check (char_length(name) <= 120),
   ruleset_id uuid references rulesets(id) on delete set null,
   team_size integer not null default 12 check (team_size between 1 and 12),
   map_id uuid references maps(id) on delete set null,
-  notes text default '',
+  notes text default '' check (char_length(notes) <= 4000),
   slots jsonb not null default '[]'::jsonb
 );
 

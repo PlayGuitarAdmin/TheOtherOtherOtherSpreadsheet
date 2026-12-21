@@ -1,14 +1,15 @@
 import { slotMech, sortSlots } from './mechs.js';
 import { lineupStats } from './rules.js';
+import { safeHttpUrl } from './urls.js';
 
 // What a slot's Build column shows: a GrimMechs loadout or a saved team build.
 export function slotBuild(slot, buildsById) {
   if (slot.grim) {
     const g = slot.grim;
-    return { name: g.loadout, link: g.link, title: `GrimMechs: ${g.name} (${g.variant})` };
+    return { name: g.loadout, link: safeHttpUrl(g.link), title: `GrimMechs: ${g.name} (${g.variant})` };
   }
   const b = buildsById[slot.buildId];
-  return b ? { name: b.name, link: b.link || '', title: b.notes || b.name } : null;
+  return b ? { name: b.name, link: safeHttpUrl(b.link), title: b.notes || b.name } : null;
 }
 
 // Names come from anyone who can edit pilots, builds and mechs. Keep them on one line, stop them closing the
@@ -46,7 +47,7 @@ export function discordText({ event, drops, ctx }) {
       out.push(`${String(idx + 1).padStart(2)} ${pad(pilot, 16)} ${pad(mech, 14)} ${pad(tons, 7)} ${build}`.trimEnd());
     });
     out.push('```');
-    if (drop.notes) out.push(`> ${drop.notes}`);
+    if (drop.notes) out.push(`> ${discordSafe(drop.notes)}`);
   });
   return out.join('\n');
 }
