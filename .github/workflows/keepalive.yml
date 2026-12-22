@@ -1,0 +1,76 @@
+name: Keep Supabase awake
+
+on:
+  workflow_dispatch:
+  # Free Supabase projects pause after about 7 days of low database activity.
+  # A Data API read of maps counts as activity; Auth health checks do not.
+  schedule:
+    - cron: '41 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read one maps row through the Data API
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${VITE_SUPABASE_URL}" ] || [ -z "${VITE_SUPABASE_ANON_KEY}" ]; then
+            echo "Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY"
+            exit 1
+          fi
+
+          # The URL secret may be the project URL or the REST endpoint (.../rest/v1/).
+          url="${VITE_SUPABASE_URL%"${VITE_SUPABASE_URL##*[![:space:]]}"}"
+          url="${url#"${url%%[![:space:]]*}"}"
+          url="${url%/}"
+          url="${url%/rest/v1}"
+          url="${url%/}"
+
+          body="$(mktemp)"
+          trap 'rm -f "$body"' EXIT
+
+          http_code="$(
+            curl -sS -o "$body" -w '%{http_code}' --max-time 30 \
+              -H "apikey: ${VITE_SUPABASE_ANON_KEY}" \
+              -H "Authorization: Bearer ${VITE_SUPABASE_ANON_KEY}" \
+              -H "Accept: application/json" \
+              "${url}/rest/v1/maps?select=id&limit=1"
+          )"
+
+          python3 - "$http_code" "$body" <<'PY'
+          import json
+          import sys
+
+          status, path = sys.argv[1], sys.argv[2]
+          raw = open(path, encoding="utf-8", errors="replace").read()
+
+          def fail(message):
+              preview = raw.strip().replace("\n", " ")[:300]
+              print(f"{message}. Body: {preview}", file=sys.stderr)
+              sys.exit(1)
+
+          if status != "200":
+              fail(f"Data API returned HTTP {status}")
+
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError:
+              fail("Data API response was not JSON")
+
+          if not isinstance(data, list) or len(data) < 1:
+              fail("Data API did not return at least one maps row")
+
+          row = data[0]
+          if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"]:
+              fail("First maps row is missing id")
+
+          print("Supabase Data API returned a maps row")
+          PY
